@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #07090d;
+  --color-surface: #0f141c;
+  --color-surface2: #161e2a;
+  --color-surface3: #1c2535;
+  --color-accent: #00d4ff;
+  --color-accent2: #00ff88;
+  --color-danger: #ff4d6d;
+  --color-warn: #ffb020;
+  --color-ink: #e8edf2;
+  --color-muted: #5a6878;
+  --color-muted2: #8899aa;
+
+  --font-mono: "Space Mono", monospace;
+  --font-sans: "DM Sans", sans-serif;
+
+  --animate-slide-down: slide-down .3s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-slide-up-c: slide-up-c .3s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-slide-in-right: slide-in-right .3s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-modal-in: modal-in .25s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-toast-in: toast-in .3s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-load-bar: load-bar 1.2s ease infinite;
+
+  @keyframes slide-down {
+    from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+  @keyframes slide-up-c {
+    from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+  @keyframes slide-in-right {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes modal-in {
+    from { opacity: 0; transform: translateY(16px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes load-bar {
+    0% { transform: scaleX(0) translateX(0); }
+    50% { transform: scaleX(.7) translateX(30%); }
+    100% { transform: scaleX(0) translateX(100%); }
+  }
+}

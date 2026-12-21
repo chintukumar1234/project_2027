@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreshMart — Pure Juice, Pure Life</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="./output.css" rel="stylesheet">
+<style>
+:root {
+  --green: #3d8c40;
+  --green-light: #6dbf5b;
+  --cream: #faf6ef;
+  --text: #1c2b1d;
+  --muted: #6b7c6c;
+  --card-bg: #ffffff;
+  --nav-bg: rgba(250,246,239,0.92);
+  --sidebar-bg: #faf6ef;
+}
+body.dark {
+  --cream: #0e1a0f;
+  --text: #e8f0e8;
+  --muted: #8fa88f;
+  --card-bg: #162518;
+  --nav-bg: rgba(14,26,15,0.92);
+  --sidebar-bg: #111d12;
+}
+body.dark .border-gray-200 { border-color: #2b3c2d; }
+html { scroll-behavior: smooth; }
+body { background: var(--cream); color: var(--text); font-family: 'DM Sans', sans-serif; overflow-x: hidden; }
+
+/* Background blobs (static) */
+.blobs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.18; }
+.blob-1 { width: 520px; height: 520px; background: #6dbf5b; top: -120px; right: -100px; }
+.blob-2 { width: 380px; height: 380px; background: #c8e85a; bottom: 60px; left: -80px; }
+
+/* Nav */
+nav { background: var(--nav-bg); backdrop-filter: blur(20px); }
+.logo { color: var(--green); }
+.logo span { color: var(--green-light); }
+.nav-links a { color: var(--muted); }
+.nav-links a:hover { color: var(--green); }
+.icon-btn { color: var(--text);}
+
+/* Sidebar (no animation) */
+.sidebar-overlay { display: none; position: fixed; inset: 0; z-index: 149; background: rgba(0,0,0,0.35); }
+.sidebar-overlay.active { display: block; }
+.sidebar { display: none; position: fixed; top: 0; left: 0; height: 100%; width: 300px; max-width: 90vw; z-index: 150; box-shadow: 4px 0 32px rgba(0,0,0,0.12); }
+.sidebar.open { display: block; }
+.sidebar-inner { width: 100%; height: 100%; background: var(--sidebar-bg); display: flex; flex-direction: column; }
+.sb-search-wrap input, #sbSearchInput { background: var(--card-bg); color: var(--text); }
+#sbSearchInput:focus { border-color: #e5e7eb; }
+.sb-stat-num { color: var(--green); }
+.ref-item { background: var(--card-bg); }
+.ref-avatar { background: rgba(109,191,91,0.18); color: var(--green); }
+.ref-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ref-code-value { color: var(--green); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ref-copy-btn { color: var(--green); }
+.ref-copy-btn.copied { background: var(--green); color: #fff; border-color: #e5e7eb; }
+.ref-copy-btn.failed { background: #dc3545; color: #fff; border-color: #e5e7eb; }
+.slot-badge.left-open { background: rgba(93,184,255,0.12); color: #2a8ac4; border: 1px solid #e5e7eb; }
+.slot-badge.right-open { background: rgba(255,181,71,0.12); color: #b07a20; border: 1px solid #e5e7eb; }
+.slot-badge.full { background: rgba(61,140,64,0.1); color: var(--green); border: 1px solid #e5e7eb; }
+
+/* Hero */
+.badge { color: var(--green); }
+.badge::before { content: ''; width: 7px; height: 7px; background: var(--green-light); border-radius: 50%; display: block; }
+.hero-text h1 em { font-style: italic; color: var(--green); }
+.hero-text p, .stat-label { color: var(--muted); }
+.btn-primary { background: linear-gradient(135deg, var(--green-light), var(--green)); box-shadow: 0 6px 24px rgba(61,140,64,0.3); }
+.btn-primary.is-indicated { animation: shop-now-pulse 1.2s ease-in-out 2; }
+@keyframes shop-now-pulse {
+  50% { box-shadow: 0 0 0 8px rgba(109,191,91,0.28), 0 6px 24px rgba(61,140,64,0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary.is-indicated { animation: none; outline: 3px solid var(--green-light); }
+}
+.btn-ghost { color: var(--text); }
+
+/* Animated: hero image + the two tags only */
+.img-ring { background: #e5e7eb; animation: spin-slow 20s linear infinite; }
+.img-ring-inner { animation: spin-slow 20s linear infinite reverse; }
+.img-ring-inner img { animation: float 5s ease-in-out infinite; }
+.tag { background: var(--card-bg); color: var(--text); opacity: 0; transform: scale(0.7); animation: tagIn 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards, float 5s ease-in-out 0.8s infinite; }
+.tag-1 { animation-delay: 0.4s, 0s; }
+.tag-2 { animation-delay: 0.6s, 0.2s; }
+.dot-green { background: #6dbf5b; }
+.dot-amber { background: #f7c948; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes tagIn { from { opacity: 0; transform: scale(0.7) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+/* Custom cursor (mouse devices only) */
+.cursor, .cursor-ring { display: none; position: fixed; pointer-events: none; border-radius: 50%; transform: translate(-50%,-50%); }
+.cursor { width: 10px; height: 10px; background: linear-gradient(136deg,#443f3f,#6cff6c); box-shadow: 0 0 20px lime; z-index: 10001; }
+.cursor-ring { width: 36px; height: 36px; border: 2px solid var(--green); box-shadow: 0 0 0 3px rgba(61,140,64,0.18); z-index: 10000; }
+@keyframes click { 0% { transform: translate(-50%,-50%) scale(1); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0; } }
+@media (hover: hover) and (pointer: fine) {
+  body { cursor: none; }
+  .cursor, .cursor-ring { display: block; }
+  /* Show the normal cursor (and hide the custom one) while the map is open */
+  body.map-open, body.map-open * { cursor: auto; }
+  body.map-open .leaflet-grab { cursor: grab; }
+  body.map-open .cursor, body.map-open .cursor-ring { display: none; }
+}
+
+/* Responsive */
+img { max-width: 100%; }
+@media (max-width: 640px) {
+  .blob-1 { width: 300px; height: 300px; }
+  .blob-2 { width: 220px; height: 220px; }
+}
+@media (max-width: 380px) {
+  .tag { font-size: 11px; padding: 6px 10px; }
+}
+
+/* Products + misc */
+.section-header h2 { color: var(--text); }
+.section-header h2 span, .see-all, footer a { color: var(--green); }
+footer { color: var(--muted); }
+footer a { text-decoration: none; }
+.toast { background: var(--card-bg); color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+
+/* Tracking map overlay – simple and centered on every device */
+.tracking-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0,0,0,0.55);
+  padding: 0.75rem;
+  overscroll-behavior: contain;
+}
+/* Lock the page behind the map (works on iOS/Android too) */
+html.scroll-locked { overflow: hidden; }
+body.map-open { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; }
+
+.tracking-overlay.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tracking-dialog {
+  width: 100%;
+  max-width: 800px;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--card-bg);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+}
+
+#trackingTitle > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(61, 140, 64, 0.2);
+  border-radius: 999px;
+  background: rgba(109, 191, 91, 0.1);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+#status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#status::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--green-light);
+  box-shadow: 0 0 0 3px rgba(109, 191, 91, 0.16);
+}
+
+#number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.35rem;
+  border-color: rgba(61, 140, 64, 0.25);
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--green);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+#openpops .tracking-dialog > div:first-child > button.btn-primary {
+  flex: 0 0 auto;
+  padding: 0.55rem 1rem;
+  border: 1px solid rgba(61, 140, 64, 0.25);
+  border-radius: 0.65rem;
+  background: linear-gradient(135deg, var(--green-light), var(--green));
+  box-shadow: 0 6px 24px rgba(61, 140, 64, 0.3);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+#openpops .tracking-dialog > div:first-child > button.btn-primary:hover {
+  background: linear-gradient(135deg, var(--green-light), var(--green));
+  box-shadow: 0 8px 28px rgba(61, 140, 64, 0.38);
+  transform: translateY(-1px);
+}
+
+#openpops .tracking-dialog > div:first-child > button.btn-primary:focus-visible {
+  outline: 3px solid rgba(109, 191, 91, 0.42);
+  outline-offset: 3px;
+}
+
+#map {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 420px;          /* fixed size, never changes */
+  border-radius: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .tracking-dialog { padding: 0.75rem; }
+  #map { height: 360px; }
+}
+
+.leaflet-container { font: inherit; }
+.leaflet-container img,
+.leaflet-container .leaflet-tile { max-width: none !important; max-height: none !important; }
+</style>
+</head>
+<body class="text-[15px] leading-relaxed">
+
+<div class="blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<div class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[500] flex flex-col gap-2" id="toastContainer"></div>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="mySidebar">
+  <div class="sidebar-inner">
+    <div class="flex items-start justify-between px-5 pt-5 pb-4 border-b border-gray-200 bg-green/[0.04]">
+      <div class="flex flex-col gap-[3px]">
+        <div class="flex items-center gap-2 font-serif text-[17px] font-bold">
+          <span class="inline-block w-2 h-2 rounded-full bg-green-light"></span>
+          Referral Network
+        </div>
+        <div class="text-xs" style="color:var(--muted)">Members with open slots</div>
+      </div>
+      <button class="w-8 h-8 rounded-full bg-green/[0.08] border border-gray-200 text-lg flex items-center justify-center" onclick="closeSidebar()">×</button>
+    </div>
+    <div class="px-4 pt-3.5 pb-2.5 border-b border-gray-200">
+      <div class="relative">
+        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm">🔍</span>
+        <input type="text" id="sbSearchInput" placeholder="Search by name or code…" oninput="filterReferrals()"
+          class="w-full py-2.5 pl-9 pr-3 rounded-[10px] border border-gray-200 text-[13px] outline-none">
+      </div>
+    </div>
+    <div class="flex border-b border-gray-200">
+      <div class="flex-1 text-center py-2.5 px-3 border-r border-gray-200">
+        <div class="sb-stat-num font-serif text-lg font-bold leading-none" id="sbTotal">—</div>
+        <div class="text-[10px] mt-0.5" style="color:var(--muted)">Total</div>
+      </div>
+      <div class="flex-1 text-center py-2.5 px-3 border-r border-gray-200">
+        <div class="sb-stat-num font-serif text-lg font-bold leading-none" id="sbOpenSlots">—</div>
+        <div class="text-[10px] mt-0.5" style="color:var(--muted)">Open Slots</div>
+      </div>
+      <div class="flex-1 text-center py-2.5 px-3">
+        <div class="sb-stat-num font-serif text-lg font-bold leading-none" id="sbRewarded">—</div>
+        <div class="text-[10px] mt-0.5" style="color:var(--muted)">Rewarded</div>
+      </div>
+    </div>
+    <div class="flex-1 overflow-y-auto p-3" id="sbList">
+      <div class="text-center py-8 text-[13px]" style="color:var(--muted)">Loading referrals…</div>
+    </div>
+  </div>
+</div>
+
+<!-- NAVBAR -->
+<nav class="sticky top-0 z-[100] flex items-center justify-between px-[5%] sm:px-[6%] py-3 sm:py-4 border-b border-gray-200">
+  <button class="icon-btn w-[38px] h-[38px] rounded-full border border-gray-200 flex items-center justify-center text-lg" onclick="openSidebar()" title="View Referrals">☰</button>
+  <div class="logo font-serif text-xl sm:text-2xl font-bold tracking-tight">Fresh<span>Mart</span></div>
+  <div class="nav-links hidden md:flex gap-6 lg:gap-8">
+    <a href="#" class="text-sm font-medium">Home</a>
+    <a href="#" class="text-sm font-medium">Products</a>
+    <a href="copy.html" class="text-sm font-medium">About</a>
+    <a href="#" class="text-sm font-medium">Contact</a>
+  </div>
+  <button class="icon-btn w-[38px] h-[38px] rounded-full border border-gray-200 flex items-center justify-center text-base" onclick="toggleDark()" id="darkToggle" title="Toggle theme">🌙</button>
+</nav>
+
+<!-- HERO -->
+<section class="relative z-[1] grid grid-cols-1 md:grid-cols-2 items-center gap-10 md:gap-12 max-w-[1280px] mx-auto px-[5%] sm:px-[6%] pt-10 sm:pt-16 md:pt-20 pb-10 md:pb-14 text-center md:text-left">
+  <div class="hero-text">
+    <div class="badge inline-flex items-center gap-[7px] bg-green/10 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-medium mb-5 tracking-wide">100% Organic &amp; Cold-Pressed</div>
+    <h1 class="font-serif text-[clamp(38px,5vw,62px)] leading-[1.15] font-bold mb-5">Eat <em>Fresh.</em><br>Live Better.</h1>
+    <p class="text-base sm:text-[17px] font-light max-w-[440px] mb-7 sm:mb-9 mx-auto md:mx-0">Premium organic juices delivered straight to your door — pure, natural, and bursting with flavour. No preservatives, ever.</p>
+    <div class="flex gap-3.5 items-center flex-wrap justify-center md:justify-start">
+      <button id="shopNowButton" class="btn-primary text-white px-7 sm:px-9 py-3 sm:py-4 rounded-full text-[15px] font-medium cursor-pointer" onclick="location.href='page1.html'">Shop Now →</button>
+      <button type="button" class="btn-ghost px-6 sm:px-7 py-3 sm:py-4 rounded-full border-[1.5px] border-gray-200 text-[15px] font-medium cursor-pointer" id="tracker" aria-haspopup="dialog" aria-controls="openpops">Tracking</button>
+    </div>
+    <div class="flex flex-wrap gap-x-6 gap-y-4 sm:gap-8 mt-8 sm:mt-11 pt-6 sm:pt-8 border-t border-gray-200 justify-center md:justify-start">
+      <div><div class="font-serif text-[26px] font-bold">50+</div><div class="stat-label text-xs mt-0.5">Juice Varieties</div></div>
+      <div><div class="font-serif text-[26px] font-bold">12k</div><div class="stat-label text-xs mt-0.5">Happy Customers</div></div>
+      <div><div class="font-serif text-[26px] font-bold">100%</div><div class="stat-label text-xs mt-0.5">Organic Certified</div></div>
+    </div>
+  </div>
+  <div class="flex items-center justify-center relative order-first md:order-none px-3 sm:px-6 md:px-0">
+    <div class="img-ring w-[min(72vw,280px)] h-[min(72vw,280px)] sm:w-[320px] sm:h-[320px] md:w-[340px] md:h-[340px] lg:w-[400px] lg:h-[400px] rounded-full p-2">
+      <div class="img-ring-inner w-full h-full rounded-full overflow-hidden">
+        <a href="#shopNowButton" aria-label="Go to the Shop Now button" class="block w-full h-full" onclick="indicateShopNow(event)">
+          <img src="/images/img6.webp" alt="Fresh fruit juice" class="w-full h-full object-cover rounded-full">
+        </a>
+      </div>
+    </div>
+    <div class="tag tag-1 absolute top-2.5 left-0 md:top-[30px] md:-left-[30px] rounded-2xl px-4 py-2.5 shadow-lg text-[13px] font-medium flex items-center gap-2">
+      <span class="dot-green w-2 h-2 rounded-full"></span> Farm Fresh Today
+    </div>
+    <div class="tag tag-2 absolute bottom-5 right-0 md:bottom-[60px] md:-right-5 rounded-2xl px-4 py-2.5 shadow-lg text-[13px] font-medium flex items-center gap-2">
+      <span class="dot-amber w-2 h-2 rounded-full"></span> Free Delivery
+    </div>
+  </div>
+</section>
+
+<!-- PRODUCTS -->
+<section class="relative z-[1] max-w-[1300px] mx-auto px-[5%] sm:px-[6%] pt-6 sm:pt-10 pb-14 sm:pb-20">
+  <div class="section-header flex items-end justify-between mb-6 sm:mb-10 flex-wrap gap-3 sm:gap-4">
+    <h2 class="font-serif text-[clamp(28px,3.5vw,40px)] font-bold leading-tight">Our <span>Best Sellers</span></h2>
+    <a href="#" class="see-all text-sm font-medium no-underline">View all →</a>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img6.webp" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img5.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img7.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img1.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img3.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img4.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img8.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+    <a href="#shopNowButton" aria-label="Go to the Shop Now button" onclick="indicateShopNow(event)"><img src="/images/img2.jpg" alt="Product" class="w-full h-auto rounded-lg object-cover"></a>
+  </div>
+</section>
+
+<footer class="relative z-[1] text-center px-[5%] sm:px-[6%] py-6 sm:py-8 text-xs sm:text-[13px] border-t border-gray-200">
+  © 2026 <a href="#">FreshMart</a> · All rights reserved · Made with 🍃
+</footer>
+
+<!-- TRACKING MAP (direct child of body so nothing can paint over it) -->
+<div class="tracking-overlay" id="openpops" aria-hidden="true">
+  <div class="tracking-dialog" role="dialog" aria-modal="true" aria-labelledby="trackingTitle">
+    <div class="flex items-center justify-between mb-3 shrink-0">
+      <h2 class="font-serif text-lg font-bold" id="trackingTitle">
+      <div id="numbers"></div>
+    </h2><button class="btn-primary text-white px-2 sm:px-9 py-3 sm:py-4 rounded-full text-[15px] font-medium cursor-pointer">Track your order</button>
+      <button type="button" class="icon-btn w-9 h-9 rounded-full border border-gray-200 text-xl" id="closeTracking" aria-label="Close map">×</button>
+    </div>
+    <div id="map" role="region" aria-label="Delivery location map"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let shopNowHighlightTimer;
+
+function indicateShopNow(event) {
+  event.preventDefault();
+  const button = $('shopNowButton');
+  button.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  button.focus({ preventScroll: true });
+  button.classList.remove('is-indicated');
+  void button.offsetWidth;
+  button.classList.add('is-indicated');
+  clearTimeout(shopNowHighlightTimer);
+  shopNowHighlightTimer = setTimeout(() => button.classList.remove('is-indicated'), 2500);
+}
+
+let allMembers = [];
+
+/* Helpers */
+const getInitials = name => name ? name.trim().split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) : '?';
+
+function calcPoints(member, tree) {
+  const subtree = code => {
+    if (!code) return 0;
+    const found = Object.values(tree).find(u => u && u.d === code);
+    return found ? 1 + subtree(found.left) + subtree(found.right) : 0;
+  };
+  return Math.min(subtree(member.d) * 10, 100);
+}
+
+/* Sidebar */
+function openSidebar() {
+  $('mySidebar').classList.add('open');
+  $('sidebarOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+function closeSidebar() {
+  $('mySidebar').classList.remove('open');
+  $('sidebarOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+/* Referral list */
+function renderReferrals(members) {
+  $('sbTotal').textContent = members.length;
+  $('sbOpenSlots').textContent = members.filter(m => (m.left ? 1 : 0) + (m.right ? 1 : 0) < 2).length;
+  $('sbRewarded').textContent = members.filter(m => (m.pts || 0) >= 100).length;
+
+  const list = $('sbList');
+  if (!members.length) {
+    list.innerHTML = `<div class="text-center py-10 text-[13px]" style="color:var(--muted)">🌿<br>No referrals found</div>`;
+    return;
+  }
+
+  const badge = (cls, text) => `<span class="slot-badge ${cls} text-[10px] font-medium px-2 py-[3px] rounded-full tracking-wide">${text}</span>`;
+
+  list.innerHTML = members.map(m => {
+    const name = m.a || 'Unknown';
+    const code = m.d || '—';
+    const hasLeft = !!m.left, hasRight = !!m.right;
+
+    let slots = '';
+    if ((m.pts || 0) >= 100) slots = badge('full', '✓ Rewarded ₹500');
+    else if (hasLeft && hasRight) slots = badge('full', 'Full network');
+    else {
+      if (!hasLeft) slots += badge('left-open', 'Left open');
+      if (!hasRight) slots += badge('right-open', 'Right open');
+    }
+
+    return `
+      <div class="ref-item rounded-2xl px-3.5 py-3 mb-2 border border-gray-200">
+        <div class="flex items-center gap-2.5 mb-2.5">
+          <div class="ref-avatar w-[38px] h-[38px] rounded-full border-[1.5px] border-gray-200 flex items-center justify-center font-serif text-[13px] font-bold flex-shrink-0">${getInitials(name)}</div>
+          <div class="flex-1 min-w-0"><div class="ref-name text-[13px] font-medium">${name}</div></div>
+        </div>
+        <div class="flex items-center gap-2 bg-green/5 border border-gray-200 rounded-lg px-2.5 py-[7px]">
+          <span class="text-[10px] font-medium tracking-wide uppercase flex-shrink-0" style="color:var(--muted)">Code</span>
+          <span class="ref-code-value flex-1 font-mono text-[13px] font-bold tracking-wide">${code}</span>
+          <button class="ref-copy-btn flex-shrink-0 px-2.5 py-1 rounded-md border border-gray-200 bg-green/[0.08] text-[11px] font-medium" data-code="${code}">❏ Copy</button>
+        </div>
+        <div class="flex gap-1.5 mt-2">${slots}</div>
+      </div>`;
+  }).join('');
+}
+
+/* Copy code (event delegation) */
+$('sbList').addEventListener('click', e => {
+  const btn = e.target.closest('.ref-copy-btn');
+  if (!btn) return;
+  const code = btn.dataset.code;
+
+  const done = ok => {
+    btn.textContent = ok ? '✓ Copied!' : '✗ Failed';
+    btn.classList.add(ok ? 'copied' : 'failed');
+    if (ok) showToast(`Copied: ${code}`);
+    setTimeout(() => {
+      btn.textContent = '❏ Copy';
+      btn.classList.remove('copied', 'failed');
+    }, 2200);
+  };
+
+  const fallback = () => {
+    const t = document.createElement('textarea');
+    t.value = code;
+    t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    t.remove();
+    done(ok);
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(code).then(() => done(true)).catch(fallback);
+  } else fallback();
+});
+
+/* Search */
+function filterReferrals() {
+  const q = $('sbSearchInput').value.trim().toLowerCase();
+  renderReferrals(q ? allMembers.filter(m => ((m.a || '') + (m.d || '') + (m.b || '')).toLowerCase().includes(q)) : allMembers);
+}
+
+/* Toast */
+function showToast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast rounded-xl px-4 py-3 text-[13px] font-medium flex items-center gap-2 max-w-[280px] border border-gray-200 border-l-[3px]';
+  el.style.borderLeftColor = '#e5e7eb';
+  el.textContent = '🌿 ' + msg;
+  $('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+/* Dark mode */
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  $('darkToggle').textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+}
+
+/* Custom cursor */
+if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cursor = document.createElement('div'); cursor.className = 'cursor';
+  const ring = document.createElement('div'); ring.className = 'cursor-ring';
+  document.body.append(cursor, ring);
+  let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my;
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+  });
+  (function loop() {
+    rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15;
+    ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    requestAnimationFrame(loop);
+  })();
+  document.addEventListener('click', () => {
+    ring.style.animation = 'none'; void ring.offsetHeight;
+    ring.style.animation = 'click 0.5s ease-out';
+  });
+}
+
+/* Firebase data */
+fetch('/getdata').then(res => res.json()).then(data => {
+  const raw = data.result || {};
+  allMembers = Object.values(raw).filter(Boolean).map(m => ({ ...m, pts: calcPoints(m, raw) }));
+  allMembers.sort((a, b) => {
+    const aS = (a.left ? 1 : 0) + (a.right ? 1 : 0), bS = (b.left ? 1 : 0) + (b.right ? 1 : 0);
+    return aS !== bS ? aS - bS : (b.pts || 0) - (a.pts || 0);
+  });
+  filterReferrals();
+}).catch(err => {
+  console.log('something is wrong:', err);
+});
+
+/* Tracking map */
+const trackingOverlay = $('openpops');
+const MAP_LOCATION = [25.1776, 85.5941];
+let trackingMap;
+let lockedScrollY = 0;
+let socket = null;
+let reconnectTimer=null;
+let reconnectAttempt=0;
+let menualDisconnect = false;
+
+/* ---- Marker state (outside connectsocket so reconnects don't reset it) ---- */
+const driverMarkers = {};
+const driverCircles = {};
+const driverData = {};          // last known position per driver (works even before the map exists)
+let staticLayer = null;         // layer group for the red /latlng markers
+
+const redIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+  iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+});
+
+const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function drawDriver(id) {
+  if (!trackingMap) return;               // map not created yet; drawn later by drawAllDrivers()
+  const d = driverData[id];
+  if (!d) return;
+  const pos = [d.lat, d.lng];
+
+  if (driverMarkers[id]) {
+    driverMarkers[id].setLatLng(pos);
+  } else {
+    driverMarkers[id] = L.marker(pos).addTo(trackingMap).bindPopup(`Driver ${escapeHTML(id)}`);
+  }
+
+  if (typeof d.accuracy === 'number' && d.accuracy >= 0) {
+    if (driverCircles[id]) {
+      driverCircles[id].setLatLng(pos).setRadius(d.accuracy);
+    } else {
+      driverCircles[id] = L.circle(pos, {
+        color: 'blue', fillColor: '#3388ff', fillOpacity: 0.25, radius: d.accuracy
+      }).addTo(trackingMap);
+    }
+  }
+}
+function drawAllDrivers() { Object.keys(driverData).forEach(drawDriver); }
+
+const status = document.getElementById('numbers');
+function connectsocket(){
+  if(socket && (socket.readyState===WebSocket.CONNECTING || socket.readyState===WebSocket.OPEN)){
+    return;
+  }
+  status.textContent='Reconnection...'
+  const protocol = window.location.protocol==='http:'?'ws://':'wss://';
+  socket = new WebSocket(protocol + window.location.host);
+
+  socket.onopen=function(){
+    status.textContent='Connected'
+    reconnectAttempt=0;
+    clearTimeout(reconnectTimer);
+    reconnectTimer=null;
+  }
+
+  socket.onmessage = function (event) {
+    let response;
+    try { response = JSON.parse(event.data); } catch { return; }
+    if (response.type !== 'lat_lng_driverid') return;
+
+    const driver_id = response.driver_id;
+    const lat = parseFloat(response.lat);
+    const lng = parseFloat(response.lng);
+    if (driver_id == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    driverData[driver_id] = { lat, lng, accuracy: response.accuracy };
+    drawDriver(driver_id);
+  };
+
+  socket.onclose = function(){
+    status.innerText='Disconnect'
+    console.log("connection is closed");
+    if(!menualDisconnect){
+      reconnectsocket();
+    }
+  }
+
+  socket.onerror = function (error) {
+    console.log("WebSocket error:", error);
+  };
+}
+connectsocket();
+
+function reconnectsocket(){
+  if(menualDisconnect || reconnectTimer!==null){
+    return;
+  }
+  const delay =Math.min(1000*(2**reconnectAttempt),30000);
+  reconnectAttempt++;
+  status.textContent=`Reconnecting in ${delay/1000} sec`;
+
+  reconnectTimer=setTimeout(()=>{
+     reconnectTimer=null;
+     connectsocket();
+  },delay);
+}
+
+function openTrackingMap(){
+  connectsocket();
+
+  trackingOverlay.classList.add('open');
+  trackingOverlay.setAttribute('aria-hidden', 'false');
+  lockedScrollY = window.scrollY;
+  document.body.style.top = `-${lockedScrollY}px`;
+  document.documentElement.classList.add('scroll-locked');
+  document.body.classList.add('map-open');
+
+  // Create the map FIRST so markers always have somewhere to go
+  if (!trackingMap) {
+    trackingMap = L.map('map', {
+      zoomControl: false,
+      dragging: true,
+      touchZoom: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      boxZoom: true,
+      keyboard: true,
+      tap: true
+    }).setView(MAP_LOCATION, 10);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(trackingMap);
+
+    staticLayer = L.layerGroup().addTo(trackingMap);
+  }
+
+  // Overlay was display:none a moment ago, so Leaflet must re-measure the container
+  setTimeout(() => { trackingMap.invalidateSize(); }, 0);
+
+  // Draw any live driver positions received before the map existed
+  drawAllDrivers();
+
+  // Static markers: clear old ones first so reopening never duplicates them
+  fetch('/latlng', { method: 'GET', headers: { 'Content-Type': 'application/json' } })
+    .then(res => res.json())
+    .then(data => {
+      staticLayer.clearLayers();
+      Object.values((data && data.data) || {}).forEach(p => {
+        if (!p) return;
+        const lat = parseFloat(p.c1), lng = parseFloat(p.c2);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        L.marker([lat, lng], { icon: redIcon })
+          .bindPopup(escapeHTML(p.a))
+          .addTo(staticLayer);
+      });
+    })
+    .catch(error => console.log('something is wrong: ', error));
+}
+
+function closeTrackingMap() {
+  trackingOverlay.classList.remove('open');
+  trackingOverlay.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('map-open');
+  document.documentElement.classList.remove('scroll-locked');
+  document.body.style.top = '';
+  window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
+  $('tracker').focus();
+}
+
+$('tracker').addEventListener('click', openTrackingMap);
+$('closeTracking').addEventListener('click', closeTrackingMap);
+trackingOverlay.addEventListener('click', e => {
+  if (e.target === trackingOverlay) closeTrackingMap();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && trackingOverlay.classList.contains('open')) closeTrackingMap();
+});
+</script>
+</body>
+</html>

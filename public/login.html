@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neon Lamp Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0614; --surface: #140b22; --off: #3a2447; --text: #f3e9ff; --muted: #a894c0;
+    --pink: #ff2bd6; --cyan: #22e6ff;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; overflow-x: hidden; background: var(--bg); color: var(--text); font: 16px 'DM Sans', system-ui, sans-serif; }
+  main { position: relative; display: flex; flex-direction: column; align-items: center; max-width: 24rem; margin: 0 auto; padding: 2rem 1rem 2.5rem; }
+  a { color: var(--cyan); }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  small, label, p { font-size: .875rem; }
+
+  .ambient { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s;
+    background: radial-gradient(ellipse 70% 40% at 50% 12%, rgba(255,43,214,.25), transparent 70%),
+                radial-gradient(ellipse 70% 45% at 50% 80%, rgba(34,230,255,.14), transparent 70%); }
+
+  /* lamp */
+  #lamp { align-self: flex-end; width: 16rem; max-width: 100%; margin-bottom: -2px; padding: 0; background: none; border: 0; border-radius: 12px; cursor: pointer; position: relative; z-index: 1; }
+  #lamp svg { display: block; width: 100%; overflow: visible; }
+  .arm { fill: none; stroke: #5b4670; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .base, .shade { fill: #2a1b38; stroke: var(--off); stroke-width: 2; transition: .4s; }
+  .bulb { fill: #4b3a5c; transition: .3s; }
+  .cone { opacity: 0; pointer-events: none; transition: opacity .5s; }
+  .cord { transition: transform .15s; }
+  #lamp:active .cord { transform: translateY(12px); }
+  .bead { fill: var(--muted); transition: .3s; }
+
+  /* card + form */
+  .card { width: 100%; padding: 1.5rem; background: var(--surface); border: 2px solid var(--off); border-radius: 20px; transition: .4s; }
+  form { display: flex; flex-direction: column; gap: 1.25rem; opacity: .55; transition: opacity .4s; }
+  label { font-weight: 500; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: .375rem; }
+  .row label { margin: 0; }
+  .field-wrap { position: relative; }
+  .field { display: block; width: 100%; min-height: 48px; padding: 0 1rem; background: #0e0719; border: 1.5px solid var(--off); border-radius: 12px; color: var(--text); font: inherit; transition: .2s; }
+  .field::placeholder { color: #6c5a82; }
+  .field:focus { outline: none; border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255,43,214,.25), 0 0 16px rgba(255,43,214,.4); }
+  .field.bad { border-color: #ff6b7a; }
+  #pw { padding-right: 4rem; }
+  #eye { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); padding: .5rem; background: none; border: 0; color: var(--muted); font: inherit; font-size: .875rem; cursor: pointer; }
+  #eye:hover { color: #fff; }
+  .err, #status { min-height: 1.25rem; margin: .375rem 0 0; }
+  .err { color: #ff6b7a; text-align: center; }
+  #status { margin: 0; text-align: center; color: var(--cyan); }
+  #displaymessage { min-height: 1.25rem; text-align: center; }
+  #displaymessage.error { color: #ff6b7a; }
+  #displaymessage.success { color: #4ade80; }
+  .btn {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 20px;
+
+    background: var(--pink);
+    border: none;
+    border-radius: 12px;
+
+    color: #1a0716;
+    font: 700 1rem inherit;
+    font-family: inherit;
+    text-align: center;
+
+    cursor: pointer;
+    transition: background-color 0.3s ease,
+                transform 0.2s ease,
+                box-shadow 0.3s ease;
+}
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { transform: scale(.98); }
+  .foot { margin-top: 1.5rem; color: var(--muted); }
+  .foot a { color: var(--pink); }
+
+  /* lamp ON */
+  .on .ambient, .on .cone { opacity: 1; }
+  .on .shade { fill: #4a1d48; stroke: var(--pink); filter: drop-shadow(0 0 6px var(--pink)); }
+  .on .bulb { fill: #fff3c4; filter: drop-shadow(0 0 8px #ffe9a0) drop-shadow(0 0 20px var(--pink)); }
+  .on .bead { fill: var(--cyan); filter: drop-shadow(0 0 5px var(--cyan)); }
+  .on .card { border-color: var(--cyan); box-shadow: 0 0 6px rgba(34,230,255,.7), 0 0 28px rgba(34,230,255,.35), inset 0 0 18px rgba(34,230,255,.08); }
+  .on form { opacity: 1; }
+  .on .btn { box-shadow: 0 0 18px rgba(255,43,214,.7), 0 0 44px rgba(255,43,214,.35); }
+
+  @keyframes ignite { 0%{opacity:.15} 8%{opacity:1} 14%{opacity:.25} 30%{opacity:1} 36%{opacity:.4} 52%,100%{opacity:1} }
+  .on .bulb, .on .cone { animation: ignite .9s linear; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+
+<main>
+  <button type="button" id="lamp" aria-pressed="false" aria-label="Lamp switch">
+    <svg viewBox="0 0 260 150" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9fb" stop-opacity=".45"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></linearGradient></defs>
+      <polygon class="cone" points="80,68 144,68 210,270 6,270" fill="url(#g)"/>
+      <rect class="base" x="170" y="138" width="76" height="12" rx="6"/>
+      <polyline class="arm" points="208,138 192,72 118,34"/>
+      <polygon class="shade" points="100,34 124,34 146,66 78,66"/>
+      <ellipse class="bulb" cx="112" cy="68" rx="11" ry="6"/>
+      <g class="cord">
+        <line x1="86" y1="64" x2="86" y2="98" stroke="#8a75a3" stroke-width="2"/>
+        <circle class="bead" cx="86" cy="102" r="5"/>
+      </g>
+    </svg>
+  </button>
+
+  <section class="card">
+    
+      <div>
+        <label>Username</label>
+        <input id="username" class="field" type="text" placeholder="Enter the username" aria-describedby="usernaemError" style="margin-top:.375rem">
+        <p id="emailErr" class="err" role="alert"></p>
+      </div>
+      <div>
+        <div class="field-wrap">
+          <input id="pw" class="field" type="password" autocomplete="current-password" placeholder="At least 6 characters" aria-describedby="pwErr">
+          <button type="button" id="eye">Show</button>
+        </div>
+        <p id="pwErr" class="err" role="alert"></p>
+      </div>
+      <button type="submit" onclick="chintu()" class="btn">Sign in</button>
+      <div id="displaymessage" role="status" aria-live="polite"></div>
+    
+  </section>
+</main>
+
+<script>
+    
+  const $ = id => document.getElementById(id);
+  const [lamp, eye, submit, status] = ['lamp','eye','submit','status'].map($);
+
+  const setLamp = on => {
+    document.body.classList.toggle('on', on);
+    lamp.setAttribute('aria-pressed', on);
+  };
+  lamp.onclick = () => setLamp(!document.body.classList.contains('on'));
+  setTimeout(() => setLamp(false), 700);
+
+  eye.onclick = () => {
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    eye.textContent = show ? 'Hide' : 'Show';
+  };
+  
+  function chintu(){
+    const username= document.getElementById("username");
+    const pw= document.getElementById('pw');
+    document.getElementById('emailErr').innerText="";
+    document.getElementById('pwErr').innerText="";
+
+    if(!username.value){
+         document.getElementById('emailErr').innerText="Please enter the username";
+         return;
+    }
+    if(!pw.value){
+        document.getElementById('pwErr').innerText="Please enter the password";
+        return;
+    }
+
+    fetch('/login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        username:username.value,
+        password:pw.value
+      })
+    }).then(res=>res.json()).then(data=>{
+     if(data.success==true){
+      const message = document.getElementById("displaymessage");
+      message.className = "success";
+      message.textContent = data.message;
+      document.getElementById('username').value="";
+      document.getElementById('pw').value="";
+      setTimeout(() => { window.location.href='dashboard'; }, 1000);
+     }
+     if(data.success===false){
+      const message = document.getElementById("displaymessage");
+      message.className = "error";
+      message.textContent = data.message;
+     }
+    }).catch(err=>{
+      console.log("something is wrong:",err);
+      const message = document.getElementById("displaymessage");
+      message.className = "error";
+      message.textContent = "Unable to sign in. Please try again.";
+    });
+  }
+
+</script>
+</body>
+</html>
